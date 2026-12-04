@@ -1,0 +1,21 @@
+{
+  "//": "社内連絡が送れないときだけ使う見本。今のルールは消さずに、rules の中に yapp の部分だけを足す",
+  "rules": {
+    "yapp": {
+      ".read": true,
+      ".write": true,
+      "msgs": {
+        "$room": {
+          "$msg": {
+            ".validate": "newData.hasChildren(['by']) && newData.child('by').isString() && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 1000))"
+          }
+        }
+      },
+      "oshirase": {
+        "$id": {
+          ".validate": "!newData.exists() || (newData.child('title').isString() && newData.child('title').val().length <= 60)"
+        }
+      }
+    }
+  }
+}
