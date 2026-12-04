@@ -1,7 +1,7 @@
 /* =====================================================================
    よつばアプリ — 本番のデータにつなぐ部品（Firebase）
    - 日報・社用車のデータは「読むだけ」。書きかえない
-   - 書くのは、日報のデータベースの yapp/（社内連絡・お知らせ）だけ
+   - 書くのは、日報のデータベースの yapp/（社内連絡・お知らせ・通知の登録）だけ
    ===================================================================== */
 import { FIREBASE_SDK, NIPPO_CONFIG, SHARYO_CONFIG, YAPP } from "./config.js";
 
@@ -44,6 +44,18 @@ export async function createLiveStore() {
     })();
     return carReady;
   }
+
+  /* ---------- 社内連絡の通知（Firebase Cloud Messaging）。オンにするときだけ読みこむ ---------- */
+  let msgMod = null;
+  function messaging() {
+    if (!msgMod) msgMod = import(`${CDN}/firebase-messaging.js`).then(async M => {
+      if (!(await M.isSupported())) throw Object.assign(new Error("この端末では通知を使えません"), { code: "unsupported" });
+      return { M, m: M.getMessaging(nippoApp) };
+    }).catch(e => { msgMod = null; throw e; });
+    return msgMod;
+  }
+  /* 登録番号を、データベースの名前に使えない文字だけ置きかえて入れ物の名前にする（中にも番号そのものを入れる） */
+  const tokenKey = t => String(t).replace(/[.#$\[\]\/]/g, "_");
 
   return {
     mode: "live",
@@ -102,6 +114,12 @@ export async function createLiveStore() {
     createRoom: (roomId, data) => set(ref(ndb, `${YAPP}/rooms/${roomId}`), Object.assign({}, data, { createdAt: serverTimestamp() })),
     setRead: (roomId, me, t) => set(ref(ndb, `${YAPP}/read/${roomId}/${me}`), t),
     postOshirase: o => set(push(ref(ndb, `${YAPP}/oshirase`)), Object.assign({}, o, { t: serverTimestamp() })),
-    deleteOshirase: id => set(ref(ndb, `${YAPP}/oshirase/${id}`), null)
+    deleteOshirase: id => set(ref(ndb, `${YAPP}/oshirase/${id}`), null),
+
+    /* ===== 社内連絡の通知：この端末の登録（yapp/push/{登録番号} = { token, name, platform, t }） ===== */
+    pushToken: (reg, vapidKey) => messaging().then(({ M, m }) => M.getToken(m, { vapidKey, serviceWorkerRegistration: reg })),
+    pushDelete: () => messaging().then(({ M, m }) => M.deleteToken(m)),
+    savePushToken: (token, name, platform) => set(ref(ndb, `${YAPP}/push/${tokenKey(token)}`), { token, name, platform, t: serverTimestamp() }),
+    removePushToken: token => set(ref(ndb, `${YAPP}/push/${tokenKey(token)}`), null)
   };
 }

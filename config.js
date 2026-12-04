@@ -64,6 +64,11 @@ export const BRAND = { name: "YOTSUBA", tagline: "", greeting: "今日も一日�
    ページのもとの文字を見れば分かる番号なので、外の人への鍵にはなりません（日報の管理画面と同じ考え方） */
 export const OSHIRASE_PIN = "428";
 
+/* 社内連絡の通知（このアプリの通知は社内連絡だけ）
+   yotsuba-nippo の Firebase コンソール → プロジェクトの設定 → Cloud Messaging → ウェブプッシュ証明書 の鍵（公開してよい鍵）
+   送るのは yotsuba-nippo の Cloud Functions「yappMsgPush」（functions/index.js） */
+export const PUSH_VAPID = "BGTINkCp1fKKPhss2oAaLPbDRv693KEmnQ0aGyx6bWkWbCzSg7r8cjgGUozY8gewDsF6H0LC6Oz0YpXBt3w6a_E";
+
 /* 社内連絡・お知らせを入れる場所（日報のデータベースの中。今の日報データとは別の入れ物） */
 export const YAPP = "yapp";
 

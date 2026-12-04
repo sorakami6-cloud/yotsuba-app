@@ -6,7 +6,7 @@
    - 社内連絡・お知らせ … 日報のデータベースの yapp/ に読み書き
    ===================================================================== */
 import * as C from "./calc.js";
-import { APP_VERSION, LIVE_HOSTS, LINKS, SLOT1, SLOT2, NAME_KEYS, BRAND, OSHIRASE_PIN, MSG_LIMIT, MSG_MAX } from "./config.js";
+import { APP_VERSION, LIVE_HOSTS, LINKS, SLOT1, SLOT2, NAME_KEYS, BRAND, OSHIRASE_PIN, MSG_LIMIT, MSG_MAX, PUSH_VAPID } from "./config.js";
 
 /* 中に開くアプリ。ホームの「あき」に新しいアプリを入れたら slot1・slot2 として足す（config.js の SLOT1・SLOT2） */
 const APPS = Object.assign({}, LINKS, SLOT1 ? { slot1: SLOT1 } : {}, SLOT2 ? { slot2: SLOT2 } : {});
@@ -42,6 +42,7 @@ const P = {
   pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
   info: '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.5M12 7.8h.01"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
   phone: '<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.4"/><path d="M10.5 18h3"/>'
 };
@@ -175,7 +176,7 @@ function startBase() {
   store.watchJobs(v => { S.jobs = C.toJobs(v); S.jobsLoaded = true; refresh(); }, onErr);
   store.watchClosed(v => { S.closed = C.toClosed(v); refresh(); }, onErr);
   C.recentMonths(3).forEach(watchMonth);
-  store.watchRooms(v => { S.rooms = v || {}; S.roomsLoaded = true; syncMsgSubs(); refresh(); }, () => { S.roomsLoaded = true; refresh(); });
+  store.watchRooms(v => { S.rooms = v || {}; S.roomsLoaded = true; syncMsgSubs(); refresh(); openPendingRoom(); }, () => { S.roomsLoaded = true; refresh(); });
   store.watchRead(v => { S.read = v || {}; refresh(); }, () => {});
   store.watchOshirase(v => { S.oshirase = v || {}; S.oshiraseLoaded = true; refresh(); }, () => { S.oshiraseLoaded = true; refresh(); });
   setTimeout(hideBoot, 6000);
@@ -218,6 +219,89 @@ const oSeen = () => { try { return JSON.parse(LS.get(OSEEN_KEY) || "[]"); } catc
 const isNewO = o => (Date.now() - (Number(o.t) || 0)) < 30 * 86400000 && oSeen().indexOf(o.id) < 0;
 function markSeenO(id) { const s = oSeen(); if (s.indexOf(id) < 0) { s.push(id); LS.set(OSEEN_KEY, JSON.stringify(s.slice(-200))); } }
 
+/* ================== 社内連絡の通知 ================== */
+/* このアプリの通知は社内連絡だけ。しくみ：
+   - 社内連絡の画面の「🔔 社内連絡の通知をオンにする」→ 端末の許可 → 通知の登録番号を取り、yapp/push に「名前・端末」と保存
+   - 社内連絡にメッセージが入ると、サーバー（yotsuba-nippo の Cloud Functions「yappMsgPush」）が、そのトークの人の端末に送る（送った本人には送らない）
+   - 通知の表示と、押したときにそのトークを開くのは sw.js */
+const PUSH_KEY = "yapp.pushToken";
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = () => !!((window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true);
+const deviceKind = () => isIOS ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "pc";
+let pushBusy = false;
+function pushState() {
+  if (!isLive()) return "demo";
+  if (isIOS && !isStandalone()) return "ios-browser";   // iPhone はホーム画面に追加したアプリだけ通知が届く
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) return "unsupported";
+  if (Notification.permission === "denied") return "denied";
+  return Notification.permission === "granted" && LS.get(PUSH_KEY) ? "on" : "ask";
+}
+async function savePush() {
+  const reg = await navigator.serviceWorker.register("./sw.js");
+  await navigator.serviceWorker.ready;
+  const token = await store.pushToken(reg, PUSH_VAPID);
+  if (!token) throw new Error("登録番号を取れませんでした");
+  const old = LS.get(PUSH_KEY);
+  await store.savePushToken(token, S.me, deviceKind());
+  if (old && old !== token) store.removePushToken(old).catch(() => {});
+  LS.set(PUSH_KEY, token);
+  return token;
+}
+function pushOn() {
+  if (pushBusy) return;
+  const st = pushState();
+  if (st === "demo") { toast("見本の画面では、通知は使えません"); return; }
+  if (st === "ios-browser") { toast("iPhone は、ホーム画面に追加したアプリから通知をオンにできます"); return; }
+  if (st === "unsupported") { toast("この端末では通知を使えません"); return; }
+  if (st === "denied") { toast("端末の設定で「よつば」の通知を許可してください"); return; }
+  pushBusy = true; refresh();
+  // iPhone は、押したすぐあとに許可を聞かないと出ない
+  const ask = Notification.permission === "granted" ? Promise.resolve("granted") : Notification.requestPermission();
+  Promise.resolve(ask).then(async p => {
+    if (p !== "granted") { toast("通知は許可されませんでした"); return; }
+    await savePush();
+    toast("社内連絡の通知をオンにしました");
+  }).catch(e => { console.warn("通知", e); toast("通知をオンにできませんでした。電波のよい所で、もう一度押してください"); })
+    .then(() => { pushBusy = false; refresh(); });
+}
+function pushOff() {
+  const t = LS.get(PUSH_KEY);
+  LS.del(PUSH_KEY);
+  if (t) store.removePushToken(t).catch(() => {});
+  if (store.pushDelete) store.pushDelete().catch(() => {});
+  toast("社内連絡の通知をオフにしました");
+  refresh();
+}
+/* 開いたとき・名前を変えたとき：登録を新しくする（登録番号が変わることがある。名前も付けなおす） */
+function refreshPush() { if (S.me && pushState() === "on") savePush().catch(e => console.warn("通知", e)); }
+function pushBar() {
+  const st = pushState();
+  if (st === "on") return `<div class="pushbar">${icon("bell")}<span>社内連絡の通知：<b>オン</b></span><button data-act="pushOff">オフにする</button></div>`;
+  if (st === "ask" || st === "demo") return `<button class="pushbtn" data-act="pushOn"${pushBusy ? " disabled" : ""}>${icon("bell")}${pushBusy ? "準備しています…" : "社内連絡の通知をオンにする"}</button>`;
+  if (st === "ios-browser") return `<p class="pushnote">${icon("bell")}iPhone は、このアプリをホーム画面に追加すると、社内連絡の通知が届くようになります</p>`;
+  if (st === "denied") return `<p class="pushnote">${icon("bell")}この端末では通知が止められています。端末の設定で「よつば」の通知を許可してください</p>`;
+  return "";
+}
+/* 通知を押したとき：そのトークを開く（閉じていたときは「#room=番号」付きで開く。開いていたときは sw.js から知らせが来る） */
+let pendingRoom = "";
+try {
+  const m = location.hash.match(/room=([^&]+)/);
+  if (m) { pendingRoom = decodeURIComponent(m[1]); history.replaceState(history.state, "", location.pathname + location.search); }
+} catch (e) { /* */ }
+function openPendingRoom() {
+  if (!pendingRoom || !S.me || !S.roomsLoaded) return;
+  const id = pendingRoom; pendingRoom = "";
+  const pe = pageE();
+  if (pe.page === "room" && pe.id === id) return;
+  popTo(0);
+  setTimeout(() => { push({ type: "page", page: "talk" }); push({ type: "page", page: "room", id }); }, 80);
+}
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", ev => {
+    if (ev.data && ev.data.type === "openRoom" && ev.data.room) { pendingRoom = String(ev.data.room); openPendingRoom(); }
+  });
+}
+
 /* ================== 今のアプリを中に開く ================== */
 const isLive = () => store && store.mode === "live";
 /* 開く前に、そのアプリが覚えている名前をこの名前にしておく（同じ住所なので、名前が入った状態で開く） */
@@ -252,6 +336,18 @@ async function openJochu(replace) {
   openApp("jochu", rep());
 }
 let curFrame = "";
+/* よつばアプリの通知は社内連絡だけ。中に開いた社用車の「🔔 通知をオンにする」などは出さない
+   （社用車のファイルは変えずに、よつばアプリの中で開いたときだけ隠す。今までの社用車アプリの通知は今までどおり） */
+function quietCarPush(fr) {
+  try {
+    const d = fr.contentDocument;
+    if (!d || !d.head || d.getElementById("yapp-quiet")) return;
+    const st = d.createElement("style");
+    st.id = "yapp-quiet";
+    st.textContent = '.pushbtn,.pushnote,[data-act="pushOn"],[data-act="goNotify"]{display:none!important}';
+    d.head.appendChild(st);
+  } catch (e) { /* 開けないときは何もしない */ }
+}
 function showViewer(e) {
   const v = $("viewer"), fr = $("vFrame");
   if (!e) {
@@ -272,7 +368,7 @@ function showViewer(e) {
   $("vDemo").hidden = true; fr.hidden = false;
   if (curFrame !== e.k) {
     curFrame = e.k; $("vLoading").hidden = false;
-    fr.onload = () => { $("vLoading").hidden = true; };
+    fr.onload = () => { $("vLoading").hidden = true; if (curFrame === "sharyo") quietCarPush(fr); };
     fr.src = L.url;
   }
 }
@@ -345,16 +441,17 @@ PAGES.home = {
     const today = rows ? C.dayOf(rows, S.me, td) : null;
     const act = S.jobsLoaded ? C.activeJobs(S.jobs, S.closed, lastUsed(), 7, td) : null;
     const un = unreadTotal();
-    /* 並び：上の段「日報入力・車両予約・あき」、下の段「工事一覧・社内連絡・あき」。右の上下はあけてある（config.js の SLOT1・SLOT2） */
+    /* アイコンは icons/app-○○.webp（日報入力・車両予約・工事一覧・社内連絡。もとの絵の余白を切り、角の丸みをそろえたもの）
+       並び：上の段「日報入力・車両予約・あき」、下の段「工事一覧・社内連絡・あき」。右の上下はあけてある（config.js の SLOT1・SLOT2） */
     const tiles = [
-      { ic: "clip", col: "green", t: "日報入力", s: today && today.sent ? "今日の日報 ✓" : "おまかせ班長", cls: today && today.sent ? "ok" : "", act: "nippoSheet" },
-      { ic: "truck", col: "orange", t: "車両予約", s: "おまかせ車庫番", act: "open", k: "sharyo" },
+      { img: "nippo", ic: "clip", col: "green", t: "日報入力", s: today && today.sent ? "今日の日報 ✓" : "おまかせ班長", cls: today && today.sent ? "ok" : "", act: "nippoSheet" },
+      { img: "sharyo", ic: "truck", col: "orange", t: "車両予約", s: "おまかせ車庫番", act: "open", k: "sharyo" },
       slotTile(SLOT1, "slot1"),
-      { ic: "helmet", col: "blue", t: "工事一覧", s: act ? `施工中 ${act.length}件` : "進行状況", act: "tab", page: "jobs" },
-      { ic: "chat", col: "yel", t: "社内連絡", s: un ? `未読 ${un}件` : "連絡事項", cls: un ? "warn" : "", act: "tab", page: "talk", badge: un },
+      { img: "jobs", ic: "helmet", col: "blue", t: "工事一覧", s: act ? `施工中 ${act.length}件` : "進行状況", act: "tab", page: "jobs" },
+      { img: "talk", ic: "chat", col: "yel", t: "社内連絡", s: un ? `未読 ${un}件` : "連絡事項", cls: un ? "warn" : "", act: "tab", page: "talk", badge: un },
       slotTile(SLOT2, "slot2")
     ];
-    $("hTiles").innerHTML = tiles.map(x => x.slot ? `<div class="tile slot" aria-hidden="true"><span>準備中</span></div>` : `<button class="tile t-${x.col || "green"}" data-act="${x.act}"${x.k ? ` data-k="${x.k}"` : ""}${x.page ? ` data-page="${x.page}"` : ""}><span class="tic">${icon(x.ic)}</span><b>${x.t}</b><small class="${x.cls || ""}">${esc(x.s)}</small>${x.badge ? `<span class="badge">${x.badge > 99 ? "99+" : x.badge}</span>` : ""}</button>`).join("");
+    $("hTiles").innerHTML = tiles.map(x => x.slot ? `<div class="tile slot" aria-hidden="true"><span>準備中</span></div>` : `<button class="tile t-${x.col || "green"}" data-act="${x.act}"${x.k ? ` data-k="${x.k}"` : ""}${x.page ? ` data-page="${x.page}"` : ""}>${x.img ? `<span class="tic pic"><img src="icons/app-${x.img}.webp" alt="" width="64" height="64" decoding="async"></span>` : `<span class="tic">${icon(x.ic)}</span>`}<b>${x.t}</b><small class="${x.cls || ""}">${esc(x.s)}</small>${x.badge ? `<span class="badge">${x.badge > 99 ? "99+" : x.badge}</span>` : ""}</button>`).join("");
 
   }
 };
@@ -505,10 +602,11 @@ PAGES.jobs = {
 PAGES.talk = {
   mount() {
     $("view").innerHTML = topbar("社内連絡", "", `<button class="tb-btn back" data-act="newTalk" aria-label="新しいトーク">${icon("plus")}新規</button>`) +
-      `<div class="page"><div id="tList"></div><p class="note">「全体連絡」は全員に届きます。右上の「＋ 新規」で、1対1やグループのトークを作れます。</p></div>`;
+      `<div class="page"><div id="tPush"></div><div id="tList"></div><p class="note">「全体連絡」は全員に届きます。右上の「＋ 新規」で、1対1やグループのトークを作れます。</p></div>`;
   },
   update() {
     const el = $("tList"); if (!el) return;
+    $("tPush").innerHTML = pushBar();
     if (!S.roomsLoaded) { el.innerHTML = `<div class="loading"><span class="spin"></span>読みこみ中…</div>`; return; }
     const rooms = C.myRooms(S.rooms, S.me).sort((a, b) => (b.id === "all") - (a.id === "all") || ((Number(b.last && b.last.t) || 0) - (Number(a.last && a.last.t) || 0)));
     el.innerHTML = `<div class="rooms">${rooms.map(r => {
@@ -765,6 +863,7 @@ async function act(a, d) {
       S.me = d.name; LS.set(ME_KEY, d.name);
       if (changed) personalOn = "";
       startPersonal();
+      refreshPush();
       mountedKey = "";
       popTo(0);
       toast(`${d.name}さん、ようこそ`);
@@ -775,6 +874,8 @@ async function act(a, d) {
     case "jClosed": ui.jClosed = !ui.jClosed; ui.jOwner = ""; PAGES.jobs.update(); window.scrollTo(0, 0); break;
     case "jobDetail": openSheet("jobDetail", { id: d.id }); break;
     case "room": go("room", { id: d.id }); break;
+    case "pushOn": pushOn(); break;
+    case "pushOff": pushOff(); break;
     case "send": doSend(); break;
     case "quick": doSend(d.t); break;
     case "members": openSheet("members", { id: d.id }); break;
@@ -876,5 +977,6 @@ async function boot() {
   if (S.me) startPersonal();
   apply();
   if (liveHost && "serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(e => console.warn(e));
+  refreshPush();
 }
 boot();
