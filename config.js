@@ -62,7 +62,7 @@ export const BRAND = { name: "YOTSUBA", tagline: "", greeting: "今日も一日�
 
 /* お知らせを出す・消すときの暗証番号（事務所の人だけが知っている番号にしてください）。
    ページのもとの文字を見れば分かる番号なので、外の人への鍵にはなりません（日報の管理画面と同じ考え方） */
-export const OSHIRASE_PIN = "0428";
+export const OSHIRASE_PIN = "428";
 
 /* 社内連絡・お知らせを入れる場所（日報のデータベースの中。今の日報データとは別の入れ物） */
 export const YAPP = "yapp";
