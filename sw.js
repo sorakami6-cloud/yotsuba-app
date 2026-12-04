@@ -4,9 +4,9 @@
    - 日報・社用車・週間予定の画面（別の住所のフォルダ）には、さわらない
    - 社内連絡の通知（yotsuba-nippo の Cloud Functions から届く）を出し、押したらそのトークを開く
      このアプリの通知は社内連絡だけ */
-const CACHE = "yapp-v3";  // ファイルを直したら数字を上げる
+const CACHE = "yapp-v4";  // ファイルを直したら数字を上げる
 const FILES = ["./", "./index.html", "./style.css", "./app.js", "./calc.js", "./config.js", "./data-live.js", "./manifest.webmanifest",
-  "./icons/icon-192.png", "./icons/logo-256.png",
+  "./icons/icon-192.png?v=2", "./icons/logo-256.png?v=2", "./icons/apple-touch-icon.png?v=2",
   "./icons/app-nippo.webp", "./icons/app-sharyo.webp", "./icons/app-jobs.webp", "./icons/app-talk.webp", "./icons/app-talk.png"];
 
 self.addEventListener("install", e => {

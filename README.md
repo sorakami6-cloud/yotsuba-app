@@ -32,7 +32,9 @@
 下のボタンは「ホーム／社内連絡／勤怠／工事」。勤怠は下のボタンから開く（ホームの勤怠管理のボタンは、下にあるので外した）。
 
 ### 見た目（2026-12-04 作り直し）
-- 左上は会社のロゴ（`icons/logo-256.png`）。ホーム画面に置いたときのアイコンもロゴ
+- 左上は会社のロゴ（`icons/logo-256.png`）。ホーム画面に置いたときのアイコンもロゴで、アイコンの下の名前は「よつばアプリ」（`manifest.webmanifest` の `short_name` と `index.html` の `apple-mobile-web-app-title`）。
+  ロゴの丸のふちの灰色のにじみを切り、iPhone 用（`apple-touch-icon.png`）と Android 用（`icon-maskable-*.png`）は黒い四角の上に置いて、角や丸で切られても文字が欠けない大きさにしている（2026-12-04）。
+  **すでにホーム画面に置いたスマホは、アイコンと名前が自動では変わらないことがある**（iPhone は変わらない）。一度ホーム画面から消して、Safari で開いて「ホーム画面に追加」し直す
 - ホームの4つのボタンの絵（2026-12-04）：日報入力＝`icons/app-nippo.webp`（おまかせ班長）、車両予約＝`app-sharyo.webp`（おまかせ車庫番）、工事一覧＝`app-jobs.webp`、社内連絡＝`app-talk.webp`。
   もらった絵の白い余白とふちを切り、角の丸みを4つとも同じ（22.5%）にそろえて 192×192 にしたもの。社内連絡の通知の絵は `app-talk.png`
 - 見出しの文字は「YOTSUBA」だけ（`config.js` の `BRAND`。tagline に文字を入れると、その下に小さく出る）
@@ -151,7 +153,7 @@ yapp/
 - 通知の鍵（ウェブプッシュ証明書の公開鍵）：`config.js` の `PUSH_VAPID`（Firebase コンソール → yotsuba-nippo → プロジェクトの設定 → Cloud Messaging）
 - 通知の表示と、押したときの動き：`sw.js`
 - 費用：yotsuba-nippo は Blaze プラン。この使い方なら無料の範囲（メッセージ1件につき1回動くだけ）
-- 2026-12-04 の設定：組み立て用の作業用アカウント（`1007360975873-compute@developer.gserviceaccount.com`）に「Cloud Build サービス アカウント」の権限を付けた（はじめての組み立てが権限不足で止まったため）
+- 2026-12-04 の設定：組み立て用の作業用アカウント（`1007360975873-compute@developer.gserviceaccount.com`）に「Cloud Build サービス アカウント」（組み立て用）・「Firebase Realtime Database 管理者」（トークと登録を読む）・「Firebase Cloud Messaging API 管理者」（通知を送る）の3つの権限を付けた（新しめのプロジェクトでは、この作業用アカウントに最初から権限が付いていないため）。同じ日に、見えない試しのトークで、送る係が動いて相手だけを選ぶことを確かめた（試しのデータは消した）
 - 同じ日に、はじめの組み立てに失敗した **`yappMsgPush`** という名前の空の関数が Functions の一覧に残っている（動かない・費用はかからない）。Firebase コンソール → Functions で消してよい
 
 **送る係を直したとき（デプロイ）**

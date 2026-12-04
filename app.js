@@ -385,7 +385,7 @@ function renderNav(pe) {
 }
 const topbar = (title, sub, right) => `<header class="topbar"><button class="tb-btn back" data-act="back">${icon("back")}戻る</button><h1>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ""}</h1>${right || '<span class="tb-sp"></span>'}</header>`;
 /* 見出しの左：会社のロゴ */
-const brandHead = () => `<div class="hero-top"><img class="logo" src="icons/logo-256.png" alt="よつば建設工業" width="56" height="56"><div class="brand-t"><b>${esc(BRAND.name)}</b>${BRAND.tagline ? `<small>${esc(BRAND.tagline)}</small>` : ""}</div></div>`;
+const brandHead = () => `<div class="hero-top"><img class="logo" src="icons/logo-256.png?v=2" alt="よつば建設工業" width="56" height="56"><div class="brand-t"><b>${esc(BRAND.name)}</b>${BRAND.tagline ? `<small>${esc(BRAND.tagline)}</small>` : ""}</div></div>`;
 
 /* ================== 画面 ================== */
 const PAGES = {};
