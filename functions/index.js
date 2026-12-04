@@ -5,7 +5,7 @@
 // - 無効になった端末（アプリを消した・通知の許可を取り消した）は、送ったときに消す
 // - data だけで送り、表示は sw.js が行う（iPhone でも同じ動きにするため。社用車アプリと同じ形）
 // デプロイ：このフォルダの1つ上（firebase.json がある所）で
-//   firebase deploy --only functions:yapp --project yotsuba-nippo
+//   firebase deploy --only functions:yapp:yappMsgNotify --project yotsuba-nippo
 // （codebase「yapp」だけを入れ替える。日報のデータベースのルールなど、ほかのものには触らない）
 const { onValueCreated } = require("firebase-functions/v2/database");
 const { setGlobalOptions, logger } = require("firebase-functions/v2");
@@ -21,7 +21,7 @@ const YAPP = "yapp";
 // 無効になった端末
 const DEAD = new Set(["messaging/registration-token-not-registered", "messaging/invalid-registration-token"]);
 
-exports.yappMsgPush = onValueCreated({ ref: `/${YAPP}/msgs/{room}/{id}`, instance: "yotsuba-nippo-default-rtdb" }, async e => {
+exports.yappMsgNotify = onValueCreated({ ref: `/${YAPP}/msgs/{room}/{id}`, instance: "yotsuba-nippo-default-rtdb" }, async e => {
   const m = e.data.val();
   const room = e.params.room;
   if (!m || m.del || !m.by) return;
