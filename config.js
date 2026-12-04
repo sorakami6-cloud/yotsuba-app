@@ -58,7 +58,7 @@ export const NAME_KEYS = {
 };
 
 /* ホームの見出し */
-export const BRAND = { name: "YOTSUBA", tagline: "YOTSUBA GROUP OFFICIALアプリ", greeting: "今日も一日、ご安全に！", company: "よつば建設工業" };
+export const BRAND = { name: "YOTSUBA", tagline: "", greeting: "今日も一日、ご安全に！", company: "よつば建設工業" };
 
 /* お知らせを出す・消すときの暗証番号（事務所の人だけが知っている番号にしてください）。
    ページのもとの文字を見れば分かる番号なので、外の人への鍵にはなりません（日報の管理画面と同じ考え方） */

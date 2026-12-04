@@ -49,7 +49,7 @@ svg{display:block}
 .boot{position:fixed;inset:0;z-index:50;background:var(--g);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .3s}
 .boot.out{opacity:0;pointer-events:none}
 .boot-leaf{width:92px;height:92px;border-radius:50%;box-shadow:0 0 0 3px #fff}
-.boot-name{font-size:15px;font-weight:700;letter-spacing:.06em;opacity:.9}
+.boot-name{font-size:22px;font-weight:900;letter-spacing:.12em}
 .boot-msg{font-size:14px;opacity:.8;text-align:center;padding:0 30px}
 .boot .retry{margin-top:14px;background:#fff;color:var(--g);font-weight:700;border-radius:10px;padding:12px 26px}
 
@@ -60,12 +60,12 @@ svg{display:block}
 .page.nonav{padding-bottom:calc(32px + var(--safe-b))}
 
 /* ---------- ホームの見出し（安全の緑） ---------- */
-.hero{background:var(--g);color:#fff;padding:calc(var(--safe-t) + 16px) 18px 20px;border-bottom:4px solid var(--g2)}
+.hero{background:var(--g);color:#fff;padding:calc(var(--safe-t) + 14px) 18px 18px;border-bottom:4px solid var(--g2)}
 .hero-top{display:flex;align-items:center;gap:12px}
-.logo{width:52px;height:52px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #fff;background:#000;display:block}
-.brand-t b{display:block;font-size:24px;font-weight:900;letter-spacing:.08em;line-height:1.05}
+.logo{width:56px;height:56px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #fff;background:#000;display:block}
+.brand-t b{display:block;font-size:28px;font-weight:900;letter-spacing:.1em;line-height:1}
 .brand-t small{display:block;font-size:11.5px;font-weight:700;letter-spacing:.06em;opacity:.78;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.greet{font-size:22px;font-weight:900;line-height:1.35;margin:18px 0 6px;letter-spacing:.02em}
+.greet{font-size:23px;font-weight:900;line-height:1.35;margin:16px 0 8px;letter-spacing:.02em}
 .hero-bot{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .hero .date{font-size:15px;font-weight:500;opacity:.9}
 .mechip{display:flex;align-items:center;gap:8px;background:#fff;color:#1C211E;border-radius:999px;padding:4px 14px 4px 4px;font-size:15px;font-weight:700;min-height:44px;white-space:nowrap}
@@ -185,7 +185,7 @@ svg{display:block}
 
 /* ---------- 名前を選ぶ ---------- */
 .pick-hero{background:var(--g);color:#fff;padding:calc(var(--safe-t) + 24px) 20px 24px;border-bottom:4px solid var(--g2)}
-.pick-hero .hero-top{margin-bottom:22px}
+.pick-hero .hero-top{margin-bottom:20px}
 .pick-hero h1{font-size:23px;font-weight:900;line-height:1.4;margin:0 0 8px}
 .pick-hero p{margin:0;font-size:15px;opacity:.88;line-height:1.65}
 .ngroup{margin-top:22px}
