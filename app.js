@@ -46,9 +46,6 @@ const P = {
   phone: '<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.4"/><path d="M10.5 18h3"/>'
 };
 const icon = (k, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[k] || ""}</svg>`;
-const LEAF = "M0 0C-5-5-9.5-9.5-6-13.4-3.5-16-1-14.6 0-12.6 1-14.6 3.5-16 6-13.4 9.5-9.5 5-5 0 0Z";
-const clover = () => `<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="translate(24 24)">${[0, 90, 180, 270].map((r, i) =>
-  `<path d="${LEAF}" fill="${i % 2 ? "#5DB847" : "#7DCB5A"}" transform="rotate(${r})"/>`).join("")}<path d="M1 1c3 4 5 8 5.5 13" stroke="#5DB847" stroke-width="2.4" fill="none" stroke-linecap="round"/></g></svg>`;
 /* 名前の頭の1文字と色 */
 const avc = n => { let h = 0; for (const ch of String(n)) h = (h * 31 + ch.codePointAt(0)) >>> 0; return "c" + (h % 7); };
 const av = (n, cls = "") => `<span class="av ${avc(n)} ${cls}">${esc(String(n || "?").slice(0, 1))}</span>`;
@@ -81,7 +78,7 @@ const S = {
   rooms: {}, roomsLoaded: false, read: {}, msgs: {}, oshirase: {}, oshiraseLoaded: false,
   err: ""
 };
-const ui = { kMonth: C.todayStr().slice(0, 7), jFilter: "all", jQ: "", pkQ: "", pinOk: false, nt: { sel: [], q: "", name: "" } };
+const ui = { kMonth: C.todayStr().slice(0, 7), jFilter: "all", jQ: "", jOwner: "", jSort: "recent", jClosed: false, pkQ: "", pinOk: false, nt: { sel: [], q: "", name: "" } };
 let store = null;
 
 /* ================== 画面の行き来（戻るボタン・Android の戻るにも対応） ================== */
@@ -187,7 +184,6 @@ function startPersonal() {
   if (!S.me || personalOn === S.me) return;
   personalOn = S.me;
   if (store.setMe) store.setMe(S.me);
-  if (!carUnsub) carUnsub = store.watchCars(v => { S.cars = v; S.carsErr = false; refresh(); }, () => { S.carsErr = true; refresh(); });
   syncMsgSubs();
 }
 /* トークごとのメッセージ（自分が入っているトークだけ） */
@@ -291,7 +287,9 @@ function renderNav(pe) {
   const items = [["home", "home", "ホーム"], ["talk", "chat", "社内連絡"], ["kintai", "clock", "勤怠"], ["jobs", "helmet", "工事"]];
   el.innerHTML = items.map(([k, ic, l]) => `<button class="${pe.page === k ? "on" : ""}" data-act="tab" data-page="${k}" aria-label="${l}">${icon(ic)}${l}${k === "talk" && n ? `<span class="badge">${n > 99 ? "99+" : n}</span>` : ""}</button>`).join("");
 }
-const topbar = (title, sub, right) => `<header class="topbar"><button class="tb-btn" data-act="back" aria-label="戻る">${icon("back")}</button><h1>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ""}</h1>${right || '<span class="tb-sp"></span>'}</header>`;
+const topbar = (title, sub, right) => `<header class="topbar"><button class="tb-btn back" data-act="back">${icon("back")}戻る</button><h1>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ""}</h1>${right || '<span class="tb-sp"></span>'}</header>`;
+/* 見出しの左：会社のロゴ */
+const brandHead = () => `<div class="hero-top"><img class="logo" src="icons/logo-256.png" alt="よつば建設工業" width="52" height="52"><div class="brand-t"><b>${esc(BRAND.name)}</b><small>${esc(BRAND.tagline)}</small></div></div>`;
 
 /* ================== 画面 ================== */
 const PAGES = {};
@@ -299,7 +297,7 @@ const PAGES = {};
 /* ---------- はじめに：名前を選ぶ ---------- */
 PAGES.pick = {
   mount() {
-    $("view").innerHTML = `<div class="pick-hero"><div class="brand">${clover()}<div><b>${esc(BRAND.name)}</b><small>${esc(BRAND.tagline)}</small></div></div>
+    $("view").innerHTML = `<div class="pick-hero">${brandHead()}
       <h1>${S.me ? "名前を選び直します" : "はじめに、あなたの名前を選んでください"}</h1>
       <p>1回選ぶと、日報・社用車・社内連絡・勤怠のすべてに、この名前が出ます。</p></div>
       <div class="page nonav"><label class="search">${icon("search")}<input id="pkQ" type="search" placeholder="名前で探す" autocomplete="off" value="${esc(ui.pkQ)}"></label>
@@ -322,7 +320,7 @@ PAGES.pick = {
 /* ---------- ホーム ---------- */
 PAGES.home = {
   mount() {
-    $("view").innerHTML = `<header class="hero"><div class="hero-top"><div class="brand">${clover()}<div><b>${esc(BRAND.name)}</b><small>${esc(BRAND.tagline)}</small></div></div></div>
+    $("view").innerHTML = `<header class="hero">${brandHead()}
       <h1 class="greet" id="hGreet"></h1><div class="hero-bot"><div class="date" id="hDate"></div><span id="hMe"></span></div></header>
       <div class="home-body"><div id="hErr"></div><section class="card" id="hNews"></section><section class="tiles" id="hTiles"></section>
       <p class="foot">${esc(BRAND.company)} ・ よつばアプリ ${esc(APP_VERSION)}</p></div>`;
@@ -345,19 +343,18 @@ PAGES.home = {
     /* 6つのボタン */
     const rows = S.months[thisYm()];
     const today = rows ? C.dayOf(rows, S.me, td) : null;
-    const car = S.cars ? C.carSummary(S.cars, S.me, td) : null;
     const act = S.jobsLoaded ? C.activeJobs(S.jobs, S.closed, lastUsed(), 7, td) : null;
     const un = unreadTotal();
+    /* 並び：上の段「日報入力・車両予約・あき」、下の段「工事一覧・社内連絡・あき」。右の上下はあけてある（config.js の SLOT1・SLOT2） */
     const tiles = [
-      { ic: "clip", t: "日報入力", s: today && today.sent ? "今日の日報 ✓" : "おまかせ班長", cls: today && today.sent ? "ok" : "", act: "nippoSheet" },
-      { ic: "truck", t: "車両予約", s: car ? `空き ${car.free}台` : "空き状況確認", act: "open", k: "sharyo" },
-      /* 3つ目と5つ目はあけてある（新しいアプリの場所）。config.js の SLOT1・SLOT2 に書くと、ここにボタンが出る */
+      { ic: "clip", col: "green", t: "日報入力", s: today && today.sent ? "今日の日報 ✓" : "おまかせ班長", cls: today && today.sent ? "ok" : "", act: "nippoSheet" },
+      { ic: "truck", col: "orange", t: "車両予約", s: "おまかせ車庫番", act: "open", k: "sharyo" },
       slotTile(SLOT1, "slot1"),
-      { ic: "helmet", t: "工事一覧", s: act ? `施工中 ${act.length}件` : "進行状況", act: "tab", page: "jobs" },
-      slotTile(SLOT2, "slot2"),
-      { ic: "chat", t: "社内連絡", s: un ? `未読 ${un}件` : "連絡事項", cls: un ? "warn" : "", act: "tab", page: "talk", badge: un }
+      { ic: "helmet", col: "blue", t: "工事一覧", s: act ? `施工中 ${act.length}件` : "進行状況", act: "tab", page: "jobs" },
+      { ic: "chat", col: "yel", t: "社内連絡", s: un ? `未読 ${un}件` : "連絡事項", cls: un ? "warn" : "", act: "tab", page: "talk", badge: un },
+      slotTile(SLOT2, "slot2")
     ];
-    $("hTiles").innerHTML = tiles.map(x => x.slot ? `<div class="tile slot" aria-hidden="true"><span>準備中</span></div>` : `<button class="tile" data-act="${x.act}"${x.k ? ` data-k="${x.k}"` : ""}${x.page ? ` data-page="${x.page}"` : ""}>${icon(x.ic)}<b>${x.t}</b><small class="${x.cls || ""}">${esc(x.s)}</small>${x.badge ? `<span class="badge">${x.badge > 99 ? "99+" : x.badge}</span>` : ""}</button>`).join("");
+    $("hTiles").innerHTML = tiles.map(x => x.slot ? `<div class="tile slot" aria-hidden="true"><span>準備中</span></div>` : `<button class="tile t-${x.col || "green"}" data-act="${x.act}"${x.k ? ` data-k="${x.k}"` : ""}${x.page ? ` data-page="${x.page}"` : ""}><span class="tic">${icon(x.ic)}</span><b>${x.t}</b><small class="${x.cls || ""}">${esc(x.s)}</small>${x.badge ? `<span class="badge">${x.badge > 99 ? "99+" : x.badge}</span>` : ""}</button>`).join("");
 
   }
 };
@@ -429,61 +426,86 @@ PAGES.kintai = {
   }
 };
 
-/* ---------- 工事一覧（日報の注番と同じもの。表示だけ） ---------- */
+/* ---------- 工事一覧（日報の注番と同じもの。表示だけ。スマホ向け：大きな切り替え＋1件1行） ---------- */
+const agoShort = n => n === null ? "使用なし" : n === 0 ? "今日" : n === 1 ? "昨日" : n + "日前";
+const mdOnly = s => { const d = C.parseD(s); return isNaN(d) ? "" : `${d.getMonth() + 1}/${d.getDate()}`; };
 PAGES.jobs = {
   mount() {
-    $("view").innerHTML = topbar("工事一覧", "日報の管理画面の注番") +
-      `<div class="page"><label class="search">${icon("search")}<input id="jQ" type="search" placeholder="注番・件名で探す" autocomplete="off" value="${esc(ui.jQ)}"></label>
-      <div class="chips" id="jChips"></div><div class="lbl">担当でしぼる</div><div class="chips" id="jOwners" style="margin-top:0"></div>
-      <div id="jWarn"></div><div class="count" id="jCount"></div><div id="jList"></div>
-      <p class="note">表示だけです。注番の追加・閉じるは、今までどおり日報の管理画面で行います。</p></div>`;
+    $("view").innerHTML = topbar("工事一覧", "日報の管理画面と同じ注番") +
+      `<div class="page"><label class="search">${icon("search")}<input id="jQ" type="search" placeholder="工事名・注番・担当で探す" autocomplete="off" value="${esc(ui.jQ)}"></label>
+      <div class="seg" id="jSeg" role="tablist"></div>
+      <div class="jtools"><label class="selbox"><span>担当</span><select id="jOwner" aria-label="担当"></select></label>
+      <label class="selbox"><span>並び</span><select id="jSort" aria-label="並び"><option value="recent">最近の順</option><option value="no">注番の順</option></select></label></div>
+      <div id="jWarn"></div><div class="count" id="jCount"></div><div class="jlist" id="jList"></div>
+      <button class="morebtn" id="jClosedBtn" data-act="jClosed"></button>
+      <p class="note">表示だけです。注番の追加・閉じるは、今までどおり日報の管理画面で行います。工事を押すと、くわしい中身が見られます。</p></div>`;
     $("jQ").addEventListener("input", e => { ui.jQ = e.target.value; PAGES.jobs.update(); });
+    $("jOwner").addEventListener("change", e => { ui.jOwner = e.target.value; PAGES.jobs.update(); });
+    $("jSort").value = ui.jSort;
+    $("jSort").addEventListener("change", e => { ui.jSort = e.target.value; PAGES.jobs.update(); });
     loadAllMonths();
   },
   update() {
     const el = $("jList"); if (!el) return;
     if (!S.jobsLoaded) { el.innerHTML = `<div class="loading"><span class="spin"></span>読みこみ中…</div>`; return; }
     const td = S.day, LU = lastUsed(), cl = S.closed;
-    const live = S.jobs.filter(j => cl.indexOf(j.no) < 0);
+    const isCl = j => cl.indexOf(j.no) >= 0;
+    const live = S.jobs.filter(j => !isCl(j));
     const al = j => C.jobAlert(j, LU[j.no], td);
-    const redN = live.filter(j => al(j) === "red").length, amberN = live.filter(j => al(j) === "amber").length;
+    const staleN = live.filter(j => al(j) !== null).length;
     const fixedN = live.filter(j => j.fixed).length;
-    const defs = [["all", "すべて", live.length], ["fixed", "常設", fixedN], ["normal", "通常", live.length - fixedN], ["stale", "要確認", redN + amberN, true], ["closed", "閉じた", cl.length]];
-    $("jChips").innerHTML = defs.map(([k, l, n, mag]) => `<button class="chip${ui.jFilter === k ? " on" : ""}${mag && n ? " mag" : ""}" data-act="jFilter" data-k="${k}">${l}<span class="n">${n}</span></button>`).join("");
+    const closedMode = ui.jClosed;
+    // 切り替え（すべて・通常・常設・要確認）
+    const defs = [["all", "すべて", live.length], ["normal", "通常", live.length - fixedN], ["fixed", "常設", fixedN], ["stale", "要確認", staleN]];
+    const seg = $("jSeg");
+    seg.hidden = closedMode;
+    seg.innerHTML = defs.map(([k, l, n]) => `<button class="${ui.jFilter === k ? "on" : ""}${k === "stale" && n ? " warn" : ""}" data-act="jFilter" data-k="${k}" role="tab" aria-selected="${ui.jFilter === k}">${l}<b>${n}</b></button>`).join("");
+    // 担当（件数の多い順）
+    const base = closedMode ? S.jobs.filter(isCl) : live;
     const oc = {};
-    live.forEach(j => { if (j.owner) oc[j.owner] = (oc[j.owner] || 0) + 1; });
+    base.forEach(j => { const o = j.owner || "（担当なし）"; oc[o] = (oc[o] || 0) + 1; });
     const owners = Object.keys(oc).sort((a, b) => (oc[b] - oc[a]) || a.localeCompare(b, "ja"));
-    $("jOwners").innerHTML = owners.map(o => `<button class="chip${ui.jFilter === o ? " on" : ""}" data-act="jFilter" data-k="${esc(o)}">${esc(o)}<span class="n">${oc[o]}</span></button>`).join("") || '<span class="note" style="margin:0">担当者の登録がありません</span>';
-    $("jWarn").innerHTML = (redN ? `<div class="warnbox">${redN}件が<b>要確認</b>です（工期の終了日を過ぎた／1か月以上使われていない）。</div>` : "") +
-      (amberN ? `<div class="warnbox am">${amberN}件が<b>まもなく工期の終了日</b>です（あと7日以内）。</div>` : "");
+    if (ui.jOwner && !oc[ui.jOwner]) ui.jOwner = "";
+    $("jOwner").innerHTML = `<option value="">全員（${base.length}）</option>` + owners.map(o => `<option value="${esc(o)}"${ui.jOwner === o ? " selected" : ""}>${esc(o)}（${oc[o]}）</option>`).join("");
+    // 要確認のお知らせ（押すと要確認だけにする）
+    $("jWarn").innerHTML = (!closedMode && staleN && ui.jFilter !== "stale")
+      ? `<button class="jwarn" data-act="jFilter" data-k="stale">${icon("info")}<span>要確認の工事が ${staleN}件 あります（工期の終わり・1か月使っていない）</span>${icon("chev")}</button>` : "";
+    // しぼりこみ
     const q = ui.jQ.trim();
-    const list = S.jobs.filter(j => {
-      const c = cl.indexOf(j.no) >= 0;
-      if (ui.jFilter === "closed") return c;
-      if (c) return false;
-      if (ui.jFilter === "all") return true;
-      if (ui.jFilter === "fixed") return !!j.fixed;
-      if (ui.jFilter === "normal") return !j.fixed;
-      if (ui.jFilter === "stale") return al(j) !== null;
-      return (j.owner || "") === ui.jFilter;
-    }).filter(j => !q || (j.no + " " + j.name + " " + (j.owner || "")).indexOf(q) >= 0)
-      .sort((a, b) => (b.fixed ? 1 : 0) - (a.fixed ? 1 : 0) || String(a.no).localeCompare(String(b.no)));
-    $("jCount").textContent = `${list.length}件${S.allMonths ? "" : S.allLoading ? " ・ 最後に使った日を調べています…" : ""}`;
-    el.innerHTML = list.length ? list.map(j => {
-      const a = al(j), c = cl.indexOf(j.no) >= 0, tm = C.termTx(j);
-      return `<button class="jrow${c ? " cl" : a === "red" ? " stale" : a === "amber" ? " soon" : j.fixed ? " fixed" : ""}" data-act="jobDetail" data-id="${esc(j.no)}">
-        <div class="r1"><span class="no">${esc(j.no)}</span>${j.fixed ? '<span class="pill fx">常設</span>' : c ? '<span class="pill" style="background:var(--line);color:var(--sub)">閉じた</span>' : ""}</div>
-        <div class="nm">${esc(j.name)}</div><div class="mt">担当 ${esc(j.owner || "―")} ／ ${esc(C.agoLabel(C.usedDaysAgo(LU[j.no], td)))}${tm ? " ／ " + esc(tm) : ""}</div>
-        ${a ? `<div class="wn${a === "amber" ? " am" : ""}">${esc(C.alertTx(j, LU[j.no], td))}</div>` : ""}</button>`;
-    }).join("") : `<div class="empty">該当する工事がありません</div>`;
+    let list = base.filter(j => {
+      if (!closedMode) {
+        if (ui.jFilter === "normal" && j.fixed) return false;
+        if (ui.jFilter === "fixed" && !j.fixed) return false;
+        if (ui.jFilter === "stale" && al(j) === null) return false;
+      }
+      if (ui.jOwner && (j.owner || "（担当なし）") !== ui.jOwner) return false;
+      if (q && (j.no + " " + j.name + " " + (j.owner || "")).indexOf(q) < 0) return false;
+      return true;
+    });
+    list = ui.jSort === "no"
+      ? list.sort((a, b) => String(a.no).localeCompare(String(b.no)))
+      : list.sort((a, b) => String(LU[b.no] || "").localeCompare(String(LU[a.no] || "")) || String(a.no).localeCompare(String(b.no)));
+    $("jCount").textContent = `${closedMode ? "閉じた注番　" : ""}${list.length}件${S.allMonths ? "" : S.allLoading ? "（最後に使った日を調べています…）" : ""}`;
+    el.innerHTML = list.length ? list.slice(0, 400).map(j => {
+      const a = al(j), c = isCl(j), lu = LU[j.no], ago = C.usedDaysAgo(lu, td);
+      const st = c ? "" : a === "red" ? "rd" : a === "amber" ? "am" : j.fixed ? "fx" : (ago !== null && ago <= 7 ? "go" : "");
+      const pill = c ? '<span class="pill gy">閉じた</span>' : a === "red" ? '<span class="pill rd">要確認</span>'
+        : a === "amber" ? `<span class="pill am">あと${C.dayDiff(j.end, td)}日</span>` : j.fixed ? '<span class="pill fx">常設</span>'
+        : st === "go" ? '<span class="pill go">施工中</span>' : "";
+      return `<button class="jr" data-act="jobDetail" data-id="${esc(j.no)}"><span class="jr-bar s-${st || "no"}"></span>
+        <span class="jr-main"><b class="jr-name">${esc(j.name)}</b><span class="jr-meta"><span class="no">${esc(j.no)}</span><span>担当 ${esc(j.owner || "―")}</span>${j.end && !j.fixed ? `<span>工期〜${esc(mdOnly(j.end))}</span>` : ""}</span></span>
+        <span class="jr-side">${pill}<small>${S.allMonths || lu ? esc(agoShort(ago)) : "…"}</small></span>${icon("chev", "chev")}</button>`;
+    }).join("") + (list.length > 400 ? `<div class="empty" style="padding:16px">ほか ${list.length - 400}件（探す欄でしぼってください）</div>` : "")
+      : `<div class="empty">${q ? `「${esc(q)}」の工事はありません` : "該当する工事がありません"}</div>`;
+    $("jClosedBtn").textContent = closedMode ? "‹ いつもの一覧に戻る" : `閉じた注番を見る（${cl.length}件）`;
   }
 };
 
 /* ---------- 社内連絡（トークの一覧） ---------- */
 PAGES.talk = {
   mount() {
-    $("view").innerHTML = topbar("社内連絡", "", `<button class="tb-btn" data-act="newTalk" aria-label="新しいトーク">${icon("plus")}</button>`) +
-      `<div class="page"><div id="tList"></div><p class="note">「全体連絡」は全員に届きます。右上の ＋ で、1対1やグループのトークを作れます。</p></div>`;
+    $("view").innerHTML = topbar("社内連絡", "", `<button class="tb-btn back" data-act="newTalk" aria-label="新しいトーク">${icon("plus")}新規</button>`) +
+      `<div class="page"><div id="tList"></div><p class="note">「全体連絡」は全員に届きます。右上の「＋ 新規」で、1対1やグループのトークを作れます。</p></div>`;
   },
   update() {
     const el = $("tList"); if (!el) return;
@@ -507,10 +529,10 @@ PAGES.room = {
     const r = roomOf(pe.id);
     const title = r ? C.roomTitle(r, S.me) : "トーク";
     const sub = r && r.type === "group" ? `${Object.keys(r.members || {}).length}人` : r && (r.id === "all" || r.type === "all") ? "全員" : "";
-    $("view").innerHTML = `<div class="chat" id="chat">${topbar(title, sub, r && r.type === "group" ? `<button class="tb-btn" data-act="members" data-id="${esc(pe.id)}" aria-label="メンバー">${icon("people")}</button>` : "")}
+    $("view").innerHTML = `<div class="chat" id="chat">${topbar(title, sub, r && r.type === "group" ? `<button class="tb-btn back" data-act="members" data-id="${esc(pe.id)}" aria-label="メンバー">${icon("people")}</button>` : "")}
       <div class="msgs" id="msgList"></div>
       <div class="compose"><div class="quick" id="quick">${["了解しました", "ありがとうございます", "おつかれさまです", "👍"].map(q => `<button data-act="quick" data-t="${esc(q)}">${esc(q)}</button>`).join("")}</div>
-      <div class="crow"><textarea id="msgIn" rows="1" maxlength="${MSG_MAX}" placeholder="メッセージを入力"></textarea><button class="send" id="sendBtn" data-act="send" disabled aria-label="送る">${icon("send")}</button></div></div></div>`;
+      <div class="crow"><textarea id="msgIn" rows="1" maxlength="${MSG_MAX}" placeholder="メッセージを入力"></textarea><button class="send" id="sendBtn" data-act="send" disabled aria-label="送る">${icon("send")}送る</button></div></div></div>`;
     const ta = $("msgIn");
     ta.addEventListener("input", () => { autoSize(ta); $("sendBtn").disabled = !ta.value.trim(); $("quick").hidden = !!ta.value.trim(); });
     ta.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); doSend(); } });
@@ -749,7 +771,8 @@ async function act(a, d) {
       break;
     }
     case "dayJump": { const el = document.getElementById("day-" + d.d); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); break; }
-    case "jFilter": ui.jFilter = d.k; PAGES.jobs.update(); break;
+    case "jFilter": ui.jFilter = d.k; ui.jClosed = false; PAGES.jobs.update(); break;
+    case "jClosed": ui.jClosed = !ui.jClosed; ui.jOwner = ""; PAGES.jobs.update(); window.scrollTo(0, 0); break;
     case "jobDetail": openSheet("jobDetail", { id: d.id }); break;
     case "room": go("room", { id: d.id }); break;
     case "send": doSend(); break;

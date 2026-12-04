@@ -2,8 +2,8 @@
    - ホーム画面に置いたときにアプリとして開けるようにするためのもの
    - よつばアプリ自身のファイルだけを、つながらないとき用に控える（新しいものを先に読む）
    - 日報・社用車・週間予定の画面（別の住所のフォルダ）には、さわらない */
-const CACHE = "yapp-v1";  // ファイルを直したら数字を上げる
-const FILES = ["./", "./index.html", "./style.css", "./app.js", "./calc.js", "./config.js", "./data-live.js", "./manifest.webmanifest", "./icons/icon-192.png"];
+const CACHE = "yapp-v2";  // ファイルを直したら数字を上げる
+const FILES = ["./", "./index.html", "./style.css", "./app.js", "./calc.js", "./config.js", "./data-live.js", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/logo-256.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).catch(() => {}).then(() => self.skipWaiting()));

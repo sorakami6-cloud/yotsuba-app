@@ -39,15 +39,15 @@ export const LINKS = {
   nippo:   { url: `${BASE}/nippo/nippo.html`,     title: "日報を書く",   sub: "おまかせ班長" },
   jochu:   { url: `${BASE}/nippo/jochu.html`,     title: "かんたん日報", sub: "おまかせ班長" },
   kakunin: { url: `${BASE}/nippo/kakunin.html`,   title: "日報を見る",   sub: "おまかせ班長" },
-  sharyo:  { url: `${BASE}/yotsuba-sharyo/`,      title: "車両予約",     sub: "おまかせ車庫版" }
+  sharyo:  { url: `${BASE}/yotsuba-sharyo/`,      title: "車両予約",     sub: "おまかせ車庫番" }
 };
 
 /* ホームの6つのボタンのうち、2つはあけてある。新しいアプリができたら、ここに書く。
    null のあいだは「準備中」のあきになる。書くと、そこにボタンが出て、押すと中に開く（「‹ ホーム」で戻れる）
    例：export const SLOT1 = { url: `${BASE}/新しいアプリのフォルダ/`, title: "ボタンの名前", sub: "小さい説明", icon: "cal" };
    icon は cal（カレンダー）・clip・truck・helmet・clock・chat・people・user・eye から選ぶ */
-export const SLOT1 = null;   // 上の段の右（もとの「現場予定」の場所）
-export const SLOT2 = null;   // 下の段のまん中（もとの「勤怠管理」の場所。勤怠は下のボタンから開ける）
+export const SLOT1 = null;   // 上の段の右
+export const SLOT2 = null;   // 下の段の右（勤怠は下のボタンから開ける）
 
 /* 今のアプリが、この端末に覚えている名前の鍵（同じ住所なので、ここに入れておくと名前が入った状態で開く） */
 export const NAME_KEYS = {
@@ -58,7 +58,7 @@ export const NAME_KEYS = {
 };
 
 /* ホームの見出し */
-export const BRAND = { name: "YOTSUBA", tagline: "YOTSUBA GROUP OFFICIAL APP", greeting: "今日も一日、ご安全に！", company: "よつば建設工業" };
+export const BRAND = { name: "YOTSUBA", tagline: "YOTSUBA GROUP OFFICIALアプリ", greeting: "今日も一日、ご安全に！", company: "よつば建設工業" };
 
 /* お知らせを出す・消すときの暗証番号（事務所の人だけが知っている番号にしてください）。
    ページのもとの文字を見れば分かる番号なので、外の人への鍵にはなりません（日報の管理画面と同じ考え方） */
