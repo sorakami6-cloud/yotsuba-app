@@ -222,7 +222,7 @@ function markSeenO(id) { const s = oSeen(); if (s.indexOf(id) < 0) { s.push(id);
 /* ================== 社内連絡の通知 ================== */
 /* このアプリの通知は社内連絡だけ。しくみ：
    - 社内連絡の画面の「🔔 社内連絡の通知をオンにする」→ 端末の許可 → 通知の登録番号を取り、yapp/push に「名前・端末」と保存
-   - 社内連絡にメッセージが入ると、サーバー（yotsuba-nippo の Cloud Functions「yappMsgPush」）が、そのトークの人の端末に送る（送った本人には送らない）
+   - 社内連絡にメッセージが入ると、サーバー（yotsuba-nippo の Cloud Functions「yappMsgNotify」）が、そのトークの人の端末に送る（送った本人には送らない）
    - 通知の表示と、押したときにそのトークを開くのは sw.js */
 const PUSH_KEY = "yapp.pushToken";
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
